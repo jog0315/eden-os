@@ -1,0 +1,369 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="Eden OS">
+    <title>Eden OS</title>
+    <style>
+        /* --- 全体・ベース --- */
+        :root {
+            --ios-bg: url('https://images.unsplash.com/photo-1618005182384-a83a8bd57fbe?q=80&w=1080&auto=format&fit=crop') center/cover;
+            --system-blue: #007AFF;
+            --system-green: #34C759;
+            --system-gray: #F2F2F7;
+        }
+        body {
+            background: var(--ios-bg); margin: 0; height: 100vh;
+            font-family: -apple-system, BlinkMacSystemFont, "Helvetica Neue", sans-serif;
+            overflow: hidden; user-select: none; -webkit-user-select: none; color: white;
+        }
+        
+        /* ホームインジケーター (全画面共通の閉じるボタン) */
+        .home-indicator {
+            position: absolute; bottom: 8px; left: 50%; transform: translateX(-50%);
+            width: 35%; height: 5px; background: black; border-radius: 10px; z-index: 99999;
+            cursor: pointer; box-shadow: 0 0 2px rgba(255,255,255,0.5);
+        }
+
+        /* --- ロック画面 --- */
+        #lock-screen {
+            position: fixed; top: 0; left: 0; width: 100%; height: 100%; z-index: 99999;
+            display: flex; flex-direction: column; align-items: center; padding-top: 12vh;
+            backdrop-filter: brightness(0.8); transition: transform 0.4s ease, opacity 0.4s;
+        }
+        .lock-time { font-size: 80px; font-weight: 500; text-shadow: 0 0 15px rgba(0,0,0,0.3); line-height: 1; }
+        .lock-date { font-size: 22px; font-weight: 500; text-shadow: 0 0 10px rgba(0,0,0,0.3); margin-bottom: 20px;}
+        .swipe-up { margin-top: auto; margin-bottom: 40px; font-weight: 500; opacity: 0.8; animation: pulse 2s infinite; }
+        @keyframes pulse { 0% {opacity: 0.4;} 50% {opacity: 1;} 100% {opacity: 0.4;} }
+
+        /* --- ホーム画面 --- */
+        #home-screen { padding-top: calc(40px + env(safe-area-inset-top)); display: flex; flex-direction: column; height: 100%; }
+        .app-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 20px 15px; padding: 0 20px; flex-grow: 1; align-content: flex-start; }
+        
+        .app-icon { display: flex; flex-direction: column; align-items: center; cursor: pointer; }
+        .app-icon:active .icon-box { filter: brightness(0.6); }
+        .icon-box {
+            width: 60px; height: 60px; border-radius: 14px; display: flex; justify-content: center; align-items: center;
+            font-size: 32px; box-shadow: 0 4px 10px rgba(0,0,0,0.2); background: white; margin-bottom: 5px;
+        }
+        .icon-text { font-size: 11px; font-weight: 500; text-shadow: 0 1px 2px rgba(0,0,0,0.5); }
+
+        /* アイコンの色 */
+        .bg-settings { background: #8E8E93; } .bg-safari { background: #0A78F2; color: white; }
+        .bg-weather { background: #3B60E4; color: white; } .bg-photos { background: white; }
+        .bg-calc { background: #FF9500; color: white; } .bg-notes { background: #FFD60A; color: white; }
+        .bg-discord { background: #5865F2; color: white; }
+        
+        /* Dock */
+        .dock-container { padding: 15px; padding-bottom: calc(20px + env(safe-area-inset-bottom)); display: flex; justify-content: center; }
+        .dock { background: rgba(255,255,255,0.3); backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px); border-radius: 24px; padding: 12px 15px; display: flex; gap: 15px; width: 90%; max-width: 350px; justify-content: space-around; }
+        .dock .icon-box { margin-bottom: 0; } .dock .icon-text { display: none; }
+
+        /* --- アプリウィンドウ共通 --- */
+        .app-window {
+            position: fixed; top: 0; left: 0; width: 100%; height: 100%; z-index: 90000;
+            display: none; flex-direction: column; background: var(--system-gray); color: black;
+            transform: scale(0.5); opacity: 0; transition: transform 0.3s cubic-bezier(0.2, 0.8, 0.2, 1), opacity 0.3s;
+        }
+        .app-window.active { transform: scale(1); opacity: 1; display: flex; }
+        .app-header { padding-top: calc(10px + env(safe-area-inset-top)); padding-bottom: 10px; background: white; text-align: center; font-weight: 600; font-size: 17px; border-bottom: 1px solid #E5E5EA; }
+        .app-content { flex-grow: 1; overflow-y: auto; position: relative; }
+
+        /* --- 各アプリのデザイン --- */
+        
+        /* 電卓 */
+        #app-calc { background: black; color: white; }
+        .calc-display { font-size: 70px; text-align: right; padding: 20px; font-weight: 300; margin-top: auto; }
+        .calc-keys { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; padding: 15px; padding-bottom: calc(30px + env(safe-area-inset-bottom)); }
+        .calc-btn { width: 100%; aspect-ratio: 1/1; border-radius: 50%; font-size: 32px; border: none; background: #333; color: white; cursor: pointer; display:flex; justify-content:center; align-items:center; }
+        .calc-btn.op { background: #FF9500; } .calc-btn.func { background: #A5A5A5; color: black; }
+        .calc-btn.zero { grid-column: span 2; aspect-ratio: auto; border-radius: 40px; text-align: left; padding-left: 30px; justify-content:flex-start;}
+        .calc-btn:active { filter: brightness(1.5); }
+
+        /* 電話 */
+        .phone-display { font-size: 40px; text-align: center; padding: 20px; height: 50px; }
+        .phone-keys { display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px; padding: 20px 40px; justify-items: center; }
+        .phone-btn { width: 75px; height: 75px; border-radius: 50%; background: #E5E5EA; border: none; font-size: 36px; cursor: pointer; display: flex; flex-direction: column; align-items: center; justify-content: center; line-height: 1; }
+        .phone-btn span { font-size: 12px; font-weight: bold; letter-spacing: 2px; color: #8E8E93; margin-top: 2px; }
+        .phone-call-btn { width: 75px; height: 75px; border-radius: 50%; background: var(--system-green); color: white; font-size: 40px; border: none; display: flex; justify-content: center; align-items: center; margin: 20px auto; }
+
+        /* 写真 */
+        .photo-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 2px; }
+        .photo-grid img { width: 100%; aspect-ratio: 1/1; object-fit: cover; }
+
+        /* メモ */
+        #app-notes .app-header { background: #F6F6F6; text-align: right; padding-right: 20px; color: #EAC021; }
+        .note-textarea { width: 100%; height: 100%; border: none; padding: 20px; font-size: 18px; box-sizing: border-box; resize: none; outline: none; background: #F6F6F6; font-family: inherit; }
+
+        /* 天気 */
+        #app-weather { background: linear-gradient(180deg, #1C4C96, #4C8AE8); color: white; text-align: center; }
+        .weather-main { padding-top: 50px; }
+        .weather-city { font-size: 32px; font-weight: 500; }
+        .weather-temp { font-size: 100px; font-weight: 200; line-height: 1; margin: 10px 0; }
+        .weather-desc { font-size: 20px; }
+
+        /* Safari */
+        .safari-bar { background: #F8F8F8; padding: 10px 20px; display: flex; align-items: center; justify-content: center; border-bottom: 1px solid #ccc; }
+        .safari-search { width: 100%; padding: 12px; border-radius: 12px; border: none; background: #E5E5EA; text-align: center; font-size: 16px; outline: none; }
+
+        /* Discord */
+        #app-discord { background: #36393f; color: #dcddde; }
+        #app-discord .app-header { background: #36393f; color: white; border-bottom: 1px solid #202225; text-align: left; padding-left: 20px; font-weight: bold; font-size: 18px; }
+        .discord-message { display: flex; gap: 12px; margin-bottom: 20px; }
+        .discord-avatar { width: 40px; height: 40px; border-radius: 50%; display: flex; justify-content: center; align-items: center; color: white; font-weight: bold; flex-shrink: 0; }
+        .discord-input-area { position: absolute; bottom: calc(25px + env(safe-area-inset-bottom)); left: 15px; right: 15px; display: flex; gap: 10px; }
+        .discord-input { flex-grow: 1; padding: 12px 18px; border-radius: 24px; border: none; background: #40444b; color: white; outline: none; font-size: 15px; }
+        .discord-send { background: #5865F2; color: white; border: none; border-radius: 50%; width: 42px; height: 42px; font-weight: bold; cursor: pointer; display: flex; justify-content: center; align-items: center; }
+
+        /* Spotify */
+        #app-spotify { background: #121212; color: white; }
+    </style>
+</head>
+<body>
+
+    <div id="lock-screen" onclick="unlock()">
+        <div class="lock-icon" style="font-size:24px; margin-bottom:15px;">🔒</div>
+        <div class="lock-time" id="clock">00:00</div>
+        <div class="lock-date" id="date">1月1日(月)</div>
+        <div class="swipe-up">タップまたはスワイプで上に開く</div>
+        <div class="home-indicator" style="background:white; bottom:20px;"></div>
+    </div>
+
+    <div id="home-screen">
+        <div class="app-grid">
+            <div class="app-icon" onclick="openApp('app-settings')"><div class="icon-box bg-settings">⚙️</div><div class="icon-text">設定</div></div>
+            <div class="app-icon" onclick="openApp('app-safari')"><div class="icon-box bg-safari">🧭</div><div class="icon-text">Safari</div></div>
+            <div class="app-icon" onclick="openApp('app-weather')"><div class="icon-box bg-weather">⛅️</div><div class="icon-text">天気</div></div>
+            <div class="app-icon" onclick="openApp('app-photos')"><div class="icon-box bg-photos">🌸</div><div class="icon-text">写真</div></div>
+            <div class="app-icon" onclick="openApp('app-calc')"><div class="icon-box bg-calc">🧮</div><div class="icon-text">計算機</div></div>
+            <div class="app-icon" onclick="openApp('app-notes')"><div class="icon-box bg-notes">📝</div><div class="icon-text">メモ</div></div>
+            <div class="app-icon" onclick="openApp('app-discord')"><div class="icon-box bg-discord">💬</div><div class="icon-text">Discord</div></div>
+        </div>
+
+        <div class="dock-container">
+            <div class="dock">
+                <div class="app-icon" onclick="openApp('app-phone')"><div class="icon-box" style="background:#34C759; color:white;">📞</div></div>
+                <div class="app-icon" onclick="alert('SMSアプリは準備中です')"><div class="icon-box" style="background:#34C759; color:white;">✉️</div></div>
+                <div class="app-icon" onclick="openApp('app-spotify')"><div class="icon-box" style="background:#1DB954; color:white;">🎵</div></div>
+            </div>
+        </div>
+    </div>
+
+    <div class="app-window" id="app-discord">
+        <div class="app-header"># general</div>
+        <div class="app-content" id="discord-chat" style="padding: 20px; padding-bottom: 90px;">
+            <div class="discord-message">
+                <div class="discord-avatar" style="background: #5865F2;">E</div>
+                <div>
+                    <div style="color: white; font-weight: bold; margin-bottom: 4px;">Eden Bot <span style="font-size: 11px; color: #72767d; font-weight: normal; margin-left:5px;">今日 12:00</span></div>
+                    <div style="line-height: 1.4;">サーバーへようこそ！ここは「Eden OS」の公式チャンネルです。<br>画面下の入力欄からメッセージを送信してみてください。</div>
+                </div>
+            </div>
+        </div>
+        <div class="discord-input-area">
+            <input type="text" id="discord-input" class="discord-input" placeholder="メッセージを送信">
+            <button class="discord-send" onclick="sendDiscord()">➤</button>
+        </div>
+        <div class="home-indicator" style="background: white;" onclick="closeApp('app-discord')"></div>
+    </div>
+
+    <div class="app-window" id="app-spotify">
+        <div style="padding-top: calc(10px + env(safe-area-inset-top)); background:#121212;"></div>
+        <div class="app-content" style="display: flex; flex-direction: column;">
+            <h2 style="padding: 10px 20px; margin: 0;">Spotify</h2>
+            <iframe style="border-radius:12px; margin: 0 15px; width: calc(100% - 30px);" src="https://open.spotify.com/embed/playlist/37i9dQZF1DXcBWIGoYBM5M?utm_source=generator&theme=0" height="352" frameBorder="0" allowfullscreen="" allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture" loading="lazy"></iframe>
+            <div style="padding: 30px 20px; color: #b3b3b3; text-align: center; font-size: 13px; line-height: 1.6;">
+                お気に入りの音楽を再生しましょう。<br>※Webアプリの仕様上、公式の埋め込みプレイヤーを使用しています。
+            </div>
+        </div>
+        <div class="home-indicator" style="background: white;" onclick="closeApp('app-spotify')"></div>
+    </div>
+
+    <div class="app-window" id="app-settings">
+        <div class="app-header">設定</div>
+        <div class="app-content" style="padding: 20px;">
+            <div style="background:white; border-radius:10px; padding:15px; margin-bottom:20px; font-weight:bold;">✈️ 機内モード <span style="float:right; color:#ccc;">オフ</span></div>
+            <div style="background:white; border-radius:10px; padding:15px; margin-bottom:20px; font-weight:bold;">📶 Wi-Fi <span style="float:right; color:#8E8E93;">Eden-Guest 〉</span></div>
+            <div style="background:white; border-radius:10px; padding:15px; font-weight:bold;">⚙️ 一般 <span style="float:right; color:#8E8E93;">〉</span></div>
+            <div style="text-align:center; color:#8E8E93; font-size:12px; margin-top:30px;">Eden OS v6.0</div>
+        </div>
+        <div class="home-indicator" onclick="closeApp('app-settings')"></div>
+    </div>
+
+    <div class="app-window" id="app-safari" style="background: white;">
+        <div style="padding-top: calc(10px + env(safe-area-inset-top)); background:#F8F8F8;"></div>
+        <div class="safari-bar"><input type="text" class="safari-search" value="apple.com" readonly onclick="alert('デモ画面のためURLの変更はできません')"></div>
+        <div class="app-content">
+            <iframe src="https://ja.wikipedia.org/wiki/Apple" style="width:100%; height:100%; border:none;"></iframe>
+        </div>
+        <div class="home-indicator" onclick="closeApp('app-safari')"></div>
+    </div>
+
+    <div class="app-window" id="app-weather">
+        <div class="app-content weather-main">
+            <div class="weather-city">東京</div>
+            <div class="weather-temp">24°</div>
+            <div class="weather-desc">晴れ<br>最高: 26° 最低: 18°</div>
+            <div style="margin-top: 50px; background: rgba(0,0,0,0.2); border-radius: 15px; padding: 20px; width: 80%; margin-inline: auto;">
+                <div style="display:flex; justify-content:space-between; margin-bottom:15px;"><span>今日</span><span>☀️ 24°</span></div>
+                <div style="display:flex; justify-content:space-between; margin-bottom:15px;"><span>明日</span><span>☁️ 22°</span></div>
+                <div style="display:flex; justify-content:space-between;"><span>明後日</span><span>☔️ 19°</span></div>
+            </div>
+        </div>
+        <div class="home-indicator" style="background:white;" onclick="closeApp('app-weather')"></div>
+    </div>
+
+    <div class="app-window" id="app-photos" style="background: white;">
+        <div class="app-header">写真</div>
+        <div class="app-content photo-grid">
+            <img src="https://images.unsplash.com/photo-1506744626753-eda818c24f5b?w=200">
+            <img src="https://images.unsplash.com/photo-1472214103451-9374bd1c798e?w=200">
+            <img src="https://images.unsplash.com/photo-1465146344425-f00d5f5c8f07?w=200">
+            <img src="https://images.unsplash.com/photo-1507525428034-b723cf961d3e?w=200">
+            <img src="https://images.unsplash.com/photo-1444464666168-49b626f8a1b1?w=200">
+            <img src="https://images.unsplash.com/photo-1532274402911-5a369e4c4bb5?w=200">
+        </div>
+        <div class="home-indicator" onclick="closeApp('app-photos')"></div>
+    </div>
+
+    <div class="app-window" id="app-calc">
+        <div class="app-content" style="display:flex; flex-direction:column;">
+            <div class="calc-display" id="calc-screen">0</div>
+            <div class="calc-keys">
+                <button class="calc-btn func" onclick="calcInput('C')">AC</button>
+                <button class="calc-btn func" onclick="alert('実装中')">+/-</button>
+                <button class="calc-btn func" onclick="alert('実装中')">%</button>
+                <button class="calc-btn op" onclick="calcInput('/')">÷</button>
+                <button class="calc-btn" onclick="calcInput('7')">7</button>
+                <button class="calc-btn" onclick="calcInput('8')">8</button>
+                <button class="calc-btn" onclick="calcInput('9')">9</button>
+                <button class="calc-btn op" onclick="calcInput('*')">×</button>
+                <button class="calc-btn" onclick="calcInput('4')">4</button>
+                <button class="calc-btn" onclick="calcInput('5')">5</button>
+                <button class="calc-btn" onclick="calcInput('6')">6</button>
+                <button class="calc-btn op" onclick="calcInput('-')">-</button>
+                <button class="calc-btn" onclick="calcInput('1')">1</button>
+                <button class="calc-btn" onclick="calcInput('2')">2</button>
+                <button class="calc-btn" onclick="calcInput('3')">3</button>
+                <button class="calc-btn op" onclick="calcInput('+')">+</button>
+                <button class="calc-btn zero" onclick="calcInput('0')">0</button>
+                <button class="calc-btn" onclick="calcInput('.')">.</button>
+                <button class="calc-btn op" onclick="calcInput('=')">=</button>
+            </div>
+        </div>
+        <div class="home-indicator" style="background:white;" onclick="closeApp('app-calc')"></div>
+    </div>
+
+    <div class="app-window" id="app-phone" style="background: white;">
+        <div style="padding-top: calc(30px + env(safe-area-inset-top));"></div>
+        <div class="phone-display" id="phone-screen"></div>
+        <div class="app-content">
+            <div class="phone-keys">
+                <button class="phone-btn" onclick="phoneInput('1')">1</button>
+                <button class="phone-btn" onclick="phoneInput('2')">2<span>A B C</span></button>
+                <button class="phone-btn" onclick="phoneInput('3')">3<span>D E F</span></button>
+                <button class="phone-btn" onclick="phoneInput('4')">4<span>G H I</span></button>
+                <button class="phone-btn" onclick="phoneInput('5')">5<span>J K L</span></button>
+                <button class="phone-btn" onclick="phoneInput('6')">6<span>M N O</span></button>
+                <button class="phone-btn" onclick="phoneInput('7')">7<span>P Q R S</span></button>
+                <button class="phone-btn" onclick="phoneInput('8')">8<span>T U V</span></button>
+                <button class="phone-btn" onclick="phoneInput('9')">9<span>W X Y Z</span></button>
+                <button class="phone-btn" onclick="phoneInput('*')">*</button>
+                <button class="phone-btn" onclick="phoneInput('0')">0<span>+</span></button>
+                <button class="phone-btn" onclick="phoneInput('#')">#</button>
+            </div>
+            <button class="phone-call-btn" onclick="alert('発信中: ' + document.getElementById('phone-screen').innerText)">📞</button>
+        </div>
+        <div class="home-indicator" onclick="closeApp('app-phone')"></div>
+    </div>
+
+    <div class="app-window" id="app-notes">
+        <div class="app-header">完了</div>
+        <div class="app-content">
+            <textarea class="note-textarea" placeholder="メモを入力..."></textarea>
+        </div>
+        <div class="home-indicator" onclick="closeApp('app-notes')"></div>
+    </div>
+
+    <script>
+        // 時計
+        function updateClock() {
+            const now = new Date();
+            document.getElementById('clock').innerText = String(now.getHours()).padStart(2, '0') + ':' + String(now.getMinutes()).padStart(2, '0');
+            document.getElementById('date').innerText = `${now.getMonth()+1}月${now.getDate()}日`;
+        }
+        setInterval(updateClock, 1000); updateClock();
+
+        // ロック解除
+        function unlock() {
+            const lock = document.getElementById('lock-screen');
+            lock.style.transform = 'translateY(-100%)'; lock.style.opacity = '0';
+            setTimeout(() => lock.style.display = 'none', 400);
+        }
+
+        // アプリ開閉
+        function openApp(id) {
+            const app = document.getElementById(id);
+            app.style.display = 'flex';
+            setTimeout(() => app.classList.add('active'), 10);
+        }
+        function closeApp(id) {
+            const app = document.getElementById(id);
+            app.classList.remove('active');
+            setTimeout(() => app.style.display = 'none', 300);
+        }
+
+        // 計算機ロジック
+        let calcStr = '';
+        function calcInput(val) {
+            const screen = document.getElementById('calc-screen');
+            if(val === 'C') { calcStr = ''; screen.innerText = '0'; }
+            else if(val === '=') { 
+                try { calcStr = String(Function('"use strict";return (' + calcStr + ')')()); screen.innerText = calcStr; } 
+                catch(e) { screen.innerText = 'エラー'; calcStr = ''; }
+            }
+            else { calcStr += val; screen.innerText = calcStr; }
+        }
+
+        // 電話ロジック
+        function phoneInput(val) {
+            const screen = document.getElementById('phone-screen');
+            if(screen.innerText.length < 15) screen.innerText += val;
+        }
+
+        // Discordロジック (送信処理)
+        function sendDiscord() {
+            const input = document.getElementById('discord-input');
+            const text = input.value.trim();
+            if (!text) return; // 空なら送信しない
+            
+            const chat = document.getElementById('discord-chat');
+            const now = new Date();
+            const timeStr = String(now.getHours()).padStart(2, '0') + ':' + String(now.getMinutes()).padStart(2, '0');
+            
+            // ユーザーのメッセージを追加
+            const msgHTML = `
+                <div class="discord-message">
+                    <div class="discord-avatar" style="background: #3ba55c;">U</div>
+                    <div>
+                        <div style="color: white; font-weight: bold; margin-bottom: 4px;">あなた <span style="font-size: 11px; color: #72767d; font-weight: normal; margin-left:5px;">今日 ${timeStr}</span></div>
+                        <div style="line-height: 1.4;">${text}</div>
+                    </div>
+                </div>`;
+            chat.insertAdjacentHTML('beforeend', msgHTML);
+            
+            // 入力欄を空にして一番下までスクロール
+            input.value = '';
+            chat.scrollTop = chat.scrollHeight;
+        }
+
+        // Discordの入力欄でEnterキーを押した時も送信する
+        document.getElementById('discord-input').addEventListener('keypress', function(e) {
+            if (e.key === 'Enter') sendDiscord();
+        });
+    </script>
+</body>
+</html>
