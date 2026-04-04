@@ -22,13 +22,6 @@ export async function POST(request: NextRequest) {
 
     const openai = new OpenAI({ apiKey });
 
-    if (!genre || !target || !tone) {
-      return NextResponse.json(
-        { error: "genre, target, tone は必須です" },
-        { status: 400 }
-      );
-    }
-
     const keywordInstruction = keyword
       ? `- 「${keyword}」というキーワードを含める`
       : "";
