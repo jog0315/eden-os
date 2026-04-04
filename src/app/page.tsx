@@ -36,7 +36,8 @@ export default function Home() {
     });
 
     return () => subscription.unsubscribe();
-  }, [supabase.auth]);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const fetchPosts = useCallback(async () => {
     try {
